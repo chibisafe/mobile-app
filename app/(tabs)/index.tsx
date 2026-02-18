@@ -1,7 +1,6 @@
-import React, { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { View, Text, StyleSheet, FlatList, RefreshControl } from "react-native";
-import { useFocusEffect, useRouter } from "expo-router";
-import { useShareIntentContext } from "expo-share-intent";
+import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing } from "../../src/theme";
 import { initStorage, getUploadHistory } from "../../src/store/storage";
@@ -9,18 +8,8 @@ import { FileCard } from "../../src/components/FileCard";
 import type { UploadHistoryItem } from "../../src/types";
 
 export default function HistoryScreen() {
-	const router = useRouter();
-	const { hasShareIntent } = useShareIntentContext();
 	const [history, setHistory] = useState<UploadHistoryItem[]>([]);
 	const [refreshing, setRefreshing] = useState(false);
-
-	// Fallback for cold start: this screen is the initial route so the
-	// navigator is guaranteed to be ready when this effect fires.
-	useEffect(() => {
-		if (hasShareIntent) {
-			router.navigate("/upload");
-		}
-	}, [hasShareIntent]);
 
 	const loadHistory = useCallback(async () => {
 		await initStorage();

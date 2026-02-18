@@ -24,7 +24,7 @@ function ShareIntentHandler() {
 		if (hasShareIntent) {
 			// Delay to ensure navigator is fully mounted (warm start)
 			const timer = setTimeout(() => {
-				router.navigate("/upload");
+				router.push("/upload");
 			}, 150);
 			return () => clearTimeout(timer);
 		}
@@ -46,7 +46,7 @@ export default function RootLayout() {
 		<ShareIntentProvider
 			options={{
 				debug: __DEV__,
-				resetOnBackground: false,
+				resetOnBackground: true,
 			}}
 		>
 			<GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.background }}>

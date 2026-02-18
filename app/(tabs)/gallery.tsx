@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import {
 	View,
 	Text,
@@ -10,6 +10,8 @@ import {
 	Dimensions,
 	Alert,
 	TextInput,
+	BackHandler,
+	Platform,
 } from "react-native";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
@@ -57,7 +59,43 @@ export default function GalleryScreen() {
 	const [jumpText, setJumpText] = useState("");
 	const [viewerFile, setViewerFile] = useState<UploadedFile | null>(null);
 
+	const albumListRef = useRef<FlatList>(null);
+	const albumScrollOffset = useRef(0);
+
 	const totalPages = Math.max(1, Math.ceil(totalFiles / FILES_PER_PAGE));
+
+	const goBackToAlbums = useCallback(() => {
+		setSelectedAlbum(null);
+		setFiles([]);
+		setCurrentPage(1);
+		setTotalFiles(0);
+	}, []);
+
+	// Intercept hardware back button when viewing album files
+	useEffect(() => {
+		if (Platform.OS !== "android" || !selectedAlbum) return;
+
+		const handler = () => {
+			goBackToAlbums();
+			return true; // handled — prevent default navigation
+		};
+
+		const sub = BackHandler.addEventListener("hardwareBackPress", handler);
+		return () => sub.remove();
+	}, [selectedAlbum, goBackToAlbums]);
+
+	// Restore album list scroll position after returning from album files
+	useEffect(() => {
+		if (!selectedAlbum && albumScrollOffset.current > 0) {
+			const timer = setTimeout(() => {
+				albumListRef.current?.scrollToOffset({
+					offset: albumScrollOffset.current,
+					animated: false,
+				});
+			}, 100);
+			return () => clearTimeout(timer);
+		}
+	}, [selectedAlbum]);
 
 	const filteredAlbums = useMemo(() => {
 		const q = albumFilter.toLowerCase().trim();
@@ -145,15 +183,7 @@ export default function GalleryScreen() {
 	if (selectedAlbum) {
 		return (
 			<View style={styles.container}>
-				<Pressable
-					style={styles.backButton}
-					onPress={() => {
-						setSelectedAlbum(null);
-						setFiles([]);
-						setCurrentPage(1);
-						setTotalFiles(0);
-					}}
-				>
+				<Pressable style={styles.backButton} onPress={goBackToAlbums}>
 					<Ionicons name="arrow-back" size={20} color={colors.primaryLight} />
 					<Text style={styles.backText}>Albums</Text>
 				</Pressable>
@@ -284,10 +314,15 @@ export default function GalleryScreen() {
 				)}
 			</View>
 			<FlatList
+				ref={albumListRef}
 				data={filteredAlbums}
 				keyExtractor={(item) => item.uuid}
 				contentContainerStyle={styles.list}
 				keyboardShouldPersistTaps="handled"
+				onScroll={(e) => {
+					albumScrollOffset.current = e.nativeEvent.contentOffset.y;
+				}}
+				scrollEventThrottle={16}
 				refreshControl={
 					<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryLight} />
 				}
