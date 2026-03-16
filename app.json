@@ -37,7 +37,16 @@
 						"NSExtensionActivationSupportsMovieWithMaxCount": 5,
 						"NSExtensionActivationSupportsFileWithMaxCount": 10
 					},
-					"disableAndroid": true
+					"androidIntentFilters": [
+						"image/*",
+						"video/*",
+						"application/*"
+					],
+					"androidMultiIntentFilters": [
+						"image/*",
+						"video/*",
+						"application/*"
+					]
 				}
 			]
 		],
