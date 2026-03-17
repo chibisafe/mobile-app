@@ -2,7 +2,7 @@
 	"expo": {
 		"name": "Chibisafe",
 		"slug": "chibisafe-uploader",
-		"version": "1.0.0",
+		"version": "1.0.3",
 		"orientation": "portrait",
 		"icon": "./assets/images/icon.png",
 		"scheme": "chibisafe",
@@ -37,7 +37,16 @@
 						"NSExtensionActivationSupportsMovieWithMaxCount": 5,
 						"NSExtensionActivationSupportsFileWithMaxCount": 10
 					},
-					"disableAndroid": true
+					"androidIntentFilters": [
+						"image/*",
+						"video/*",
+						"application/*"
+					],
+					"androidMultiIntentFilters": [
+						"image/*",
+						"video/*",
+						"application/*"
+					]
 				}
 			]
 		],

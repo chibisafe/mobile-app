@@ -1,5 +1,6 @@
-import React from "react";
-import { View, Text, StyleSheet, Pressable, Alert } from "react-native";
+import React, { useRef } from "react";
+import { View, Text, StyleSheet, Pressable, Alert, Animated } from "react-native";
+import { Swipeable } from "react-native-gesture-handler";
 import { Image } from "expo-image";
 import * as Clipboard from "expo-clipboard";
 import { Ionicons } from "@expo/vector-icons";
@@ -8,6 +9,7 @@ import type { UploadHistoryItem } from "../types";
 
 interface Props {
 	item: UploadHistoryItem;
+	onRemove?: (id: string) => void;
 }
 
 function formatFileSize(bytes: number): string {
@@ -26,9 +28,26 @@ function formatDate(iso: string): string {
 	});
 }
 
-export function FileCard({ item }: Props) {
+function renderRightActions(_progress: Animated.AnimatedInterpolation<number>, dragX: Animated.AnimatedInterpolation<number>) {
+	const translateX = dragX.interpolate({
+		inputRange: [-80, 0],
+		outputRange: [0, 80],
+		extrapolate: "clamp",
+	});
+
+	return (
+		<Animated.View style={[styles.deleteAction, { transform: [{ translateX }] }]}>
+			<Ionicons name="trash" size={22} color={colors.text} />
+		</Animated.View>
+	);
+}
+
+export function FileCard({ item, onRemove }: Props) {
+	const swipeableRef = useRef<Swipeable>(null);
 	const isImage = item.fileType?.startsWith("image/");
 	const thumbUri = item.thumb || (isImage ? item.url : undefined);
+	const isUploading = item.status === "uploading";
+	const progress = item.progress ?? 0;
 
 	const handleCopy = async () => {
 		if (item.url) {
@@ -37,7 +56,12 @@ export function FileCard({ item }: Props) {
 		}
 	};
 
-	return (
+	const handleSwipeOpen = () => {
+		swipeableRef.current?.close();
+		onRemove?.(item.id);
+	};
+
+	const card = (
 		<Pressable style={styles.container} onPress={handleCopy}>
 			<View style={styles.thumbContainer}>
 				{thumbUri ? (
@@ -52,9 +76,13 @@ export function FileCard({ item }: Props) {
 				<Text style={styles.fileName} numberOfLines={1}>
 					{item.fileName}
 				</Text>
-				<Text style={styles.meta}>
-					{formatFileSize(item.fileSize)} &middot; {formatDate(item.uploadedAt)}
-				</Text>
+				{isUploading ? (
+					<Text style={styles.uploading}>Uploading...</Text>
+				) : (
+					<Text style={styles.meta}>
+						{formatFileSize(item.fileSize)} &middot; {formatDate(item.uploadedAt)}
+					</Text>
+				)}
 				{item.albumName && (
 					<Text style={styles.album} numberOfLines={1}>
 						{item.albumName}
@@ -65,13 +93,40 @@ export function FileCard({ item }: Props) {
 						{item.error ?? "Upload failed"}
 					</Text>
 				)}
+				{isUploading && (
+					<View style={styles.progressTrack}>
+						<View style={[styles.progressFill, { width: `${progress}%` }]} />
+					</View>
+				)}
 			</View>
 			<View style={styles.actions}>
-				{item.status === "uploading" && <Ionicons name="cloud-upload" size={20} color={colors.accent} />}
+				{isUploading && (
+					<>
+						<Ionicons name="cloud-upload" size={20} color={colors.accent} />
+						<Text style={styles.progressText}>{progress}%</Text>
+					</>
+				)}
 				{item.status === "completed" && <Ionicons name="copy-outline" size={20} color={colors.primaryLight} />}
 				{item.status === "failed" && <Ionicons name="alert-circle" size={20} color={colors.error} />}
 			</View>
 		</Pressable>
+	);
+
+	// Don't allow swipe-to-delete on actively uploading items
+	if (isUploading || !onRemove) {
+		return card;
+	}
+
+	return (
+		<Swipeable
+			ref={swipeableRef}
+			renderRightActions={renderRightActions}
+			onSwipeableOpen={handleSwipeOpen}
+			rightThreshold={60}
+			overshootRight={false}
+		>
+			{card}
+		</Swipeable>
 	);
 }
 
@@ -118,6 +173,11 @@ const styles = StyleSheet.create({
 		color: colors.textMuted,
 		marginTop: 2,
 	},
+	uploading: {
+		fontSize: 12,
+		color: colors.accent,
+		marginTop: 2,
+	},
 	album: {
 		fontSize: 11,
 		color: colors.primaryLight,
@@ -128,7 +188,34 @@ const styles = StyleSheet.create({
 		color: colors.error,
 		marginTop: 2,
 	},
+	progressTrack: {
+		height: 4,
+		borderRadius: 2,
+		backgroundColor: colors.surfaceLight,
+		marginTop: spacing.xs,
+		overflow: "hidden",
+	},
+	progressFill: {
+		height: "100%",
+		borderRadius: 2,
+		backgroundColor: colors.primaryLight,
+	},
 	actions: {
 		padding: spacing.xs,
+		alignItems: "center",
+	},
+	progressText: {
+		fontSize: 10,
+		color: colors.accent,
+		marginTop: 2,
+	},
+	deleteAction: {
+		backgroundColor: colors.error,
+		justifyContent: "center",
+		alignItems: "center",
+		width: 80,
+		borderRadius: borderRadius.md,
+		marginBottom: spacing.sm,
+		marginLeft: spacing.xs,
 	},
 });

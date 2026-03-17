@@ -16,18 +16,28 @@ import {
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import * as Clipboard from "expo-clipboard";
-import { useFocusEffect } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { colors, spacing, borderRadius } from "../../src/theme";
 import { getAlbums as getCachedAlbums, setAlbums, getDomain, getApiKey } from "../../src/store/storage";
-import { getAlbums, getAlbumFiles } from "../../src/api/client";
+import { getAlbums, getAlbumFiles, getAllFiles } from "../../src/api/client";
 import { ImageViewer } from "../../src/components/ImageViewer";
-import type { Album, UploadedFile } from "../../src/types";
+import { FloatingUploadButton } from "../../src/components/FloatingUploadButton";
+import { setPendingUploadFiles } from "../../src/store/pendingUpload";
+import type { Album, UploadedFile, FileInfo } from "../../src/types";
 
 const SCREEN_WIDTH = Dimensions.get("window").width;
 const GRID_GAP = spacing.xs;
 const COLUMNS = 3;
 const THUMB_SIZE = (SCREEN_WIDTH - spacing.md * 2 - GRID_GAP * (COLUMNS - 1)) / COLUMNS;
 const FILES_PER_PAGE = 50;
+const ALL_FILES_SENTINEL: Album = {
+	uuid: "__all__",
+	name: "All files",
+	description: "",
+	nsfw: false,
+	count: 0,
+	createdAt: "",
+};
 
 function FileTypeOverlay({ type }: { type?: string }) {
 	if (type?.startsWith("video/")) {
@@ -61,6 +71,15 @@ export default function GalleryScreen() {
 
 	const albumListRef = useRef<FlatList>(null);
 	const albumScrollOffset = useRef(0);
+	const router = useRouter();
+
+	const handleFilesSelected = useCallback(
+		(selectedFiles: FileInfo[]) => {
+			setPendingUploadFiles(selectedFiles);
+			router.push("/upload?source=picker");
+		},
+		[router],
+	);
 
 	const totalPages = Math.max(1, Math.ceil(totalFiles / FILES_PER_PAGE));
 
@@ -138,7 +157,10 @@ export default function GalleryScreen() {
 		}
 
 		try {
-			const result = await getAlbumFiles(domain, apiKey, album.uuid, page);
+			const result =
+				album.uuid === ALL_FILES_SENTINEL.uuid
+					? await getAllFiles(domain, apiKey, page, FILES_PER_PAGE)
+					: await getAlbumFiles(domain, apiKey, album.uuid, page);
 			setFiles(result.files);
 			setTotalFiles(result.total);
 		} catch {
@@ -287,6 +309,8 @@ export default function GalleryScreen() {
 					</>
 				)}
 
+				<FloatingUploadButton onFilesSelected={handleFilesSelected} />
+
 				{viewerFile && (
 					<ImageViewer file={viewerFile} visible={!!viewerFile} onClose={() => setViewerFile(null)} />
 				)}
@@ -326,6 +350,20 @@ export default function GalleryScreen() {
 				refreshControl={
 					<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryLight} />
 				}
+				ListHeaderComponent={
+					!albumFilter ? (
+						<Pressable style={styles.albumCard} onPress={() => loadFiles(ALL_FILES_SENTINEL)}>
+							<View style={styles.albumIcon}>
+								<Ionicons name="grid" size={28} color={colors.accent} />
+							</View>
+							<View style={styles.albumInfo}>
+								<Text style={styles.albumName}>All files</Text>
+								<Text style={styles.albumCount}>Browse all uploads</Text>
+							</View>
+							<Ionicons name="chevron-forward" size={20} color={colors.textMuted} />
+						</Pressable>
+					) : null
+				}
 				renderItem={({ item }) => (
 					<Pressable style={styles.albumCard} onPress={() => loadFiles(item)}>
 						<View style={styles.albumIcon}>
@@ -354,6 +392,7 @@ export default function GalleryScreen() {
 					</View>
 				}
 			/>
+			<FloatingUploadButton onFilesSelected={handleFilesSelected} />
 		</View>
 	);
 }

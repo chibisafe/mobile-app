@@ -1,41 +1,34 @@
 import React, { useState } from "react";
-import { View, Text, StyleSheet, Pressable, SafeAreaView } from "react-native";
-import { Image } from "expo-image";
+import { View, Text, StyleSheet, Pressable, SafeAreaView, FlatList } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing, borderRadius } from "../theme";
 import { AlbumPicker } from "./AlbumPicker";
-import type { Album } from "../types";
-
-interface SharedFile {
-	uri: string;
-	mimeType: string;
-	fileName: string;
-	fileSize?: number;
-}
+import { FileListItem } from "./FileListItem";
+import type { Album, FileInfo } from "../types";
 
 interface Props {
-	file: SharedFile;
+	files: FileInfo[];
 	albums: Album[];
 	recentAlbumUuids: string[];
-	onUpload: (albumUuid: string | null, albumName: string | null) => void;
+	onUpload: (files: FileInfo[], albumUuid: string | null, albumName: string | null) => void;
 	onCancel: () => void;
 }
 
-function formatFileSize(bytes: number): string {
-	if (bytes < 1024) return `${bytes} B`;
-	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-	return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-export function UploadSheet({ file, albums, recentAlbumUuids, onUpload, onCancel }: Props) {
+export function UploadSheet({ files: initialFiles, albums, recentAlbumUuids, onUpload, onCancel }: Props) {
+	const [files, setFiles] = useState<FileInfo[]>(initialFiles);
 	const [selectedAlbum, setSelectedAlbum] = useState<string | null>(null);
-	const isImage = file.mimeType?.startsWith("image/");
-	const isVideo = file.mimeType?.startsWith("video/");
+
+	const handleRemoveFile = (index: number) => {
+		setFiles((prev) => prev.filter((_, i) => i !== index));
+	};
 
 	const handleUpload = () => {
 		const album = albums.find((a) => a.uuid === selectedAlbum);
-		onUpload(selectedAlbum, album?.name ?? null);
+		onUpload(files, selectedAlbum, album?.name ?? null);
 	};
+
+	const uploadLabel = files.length === 1 ? "Upload file" : `Upload ${files.length} files`;
+	const isEmpty = files.length === 0;
 
 	return (
 		<SafeAreaView style={styles.container}>
@@ -44,25 +37,24 @@ export function UploadSheet({ file, albums, recentAlbumUuids, onUpload, onCancel
 				<Pressable onPress={onCancel} style={styles.cancelButton}>
 					<Ionicons name="close" size={24} color={colors.textMuted} />
 				</Pressable>
-				<Text style={styles.title}>Upload File</Text>
+				<Text style={styles.title}>Upload {files.length === 1 ? "File" : "Files"}</Text>
 				<View style={{ width: 40 }} />
 			</View>
 
-			{/* File preview */}
-			{isImage ? (
-				<Image source={{ uri: file.uri }} style={styles.previewImage} contentFit="contain" />
-			) : (
-				<View style={styles.previewPlaceholder}>
-					<Ionicons name={isVideo ? "videocam" : "document"} size={48} color={colors.textMuted} />
-				</View>
-			)}
-
-			{/* File info */}
-			<View style={styles.fileInfo}>
-				<Text style={styles.fileName} numberOfLines={2}>
-					{file.fileName}
-				</Text>
-				{file.fileSize != null && <Text style={styles.fileSize}>{formatFileSize(file.fileSize)}</Text>}
+			{/* File list */}
+			<View style={styles.fileListContainer}>
+				<FlatList
+					data={files}
+					keyExtractor={(_, index) => index.toString()}
+					renderItem={({ item, index }) => (
+						<FileListItem file={item} onRemove={() => handleRemoveFile(index)} />
+					)}
+					ListEmptyComponent={
+						<View style={styles.emptyContainer}>
+							<Text style={styles.emptyText}>All files removed</Text>
+						</View>
+					}
+				/>
 			</View>
 
 			{/* Album picker - fills remaining space */}
@@ -76,9 +68,13 @@ export function UploadSheet({ file, albums, recentAlbumUuids, onUpload, onCancel
 			</View>
 
 			{/* Upload button */}
-			<Pressable style={styles.uploadButton} onPress={handleUpload}>
+			<Pressable
+				style={[styles.uploadButton, isEmpty && styles.uploadButtonDisabled]}
+				onPress={handleUpload}
+				disabled={isEmpty}
+			>
 				<Ionicons name="cloud-upload" size={20} color={colors.text} style={{ marginRight: spacing.sm }} />
-				<Text style={styles.uploadButtonText}>Upload</Text>
+				<Text style={styles.uploadButtonText}>{uploadLabel}</Text>
 			</Pressable>
 		</SafeAreaView>
 	);
@@ -106,33 +102,17 @@ const styles = StyleSheet.create({
 		fontWeight: "700",
 		color: colors.text,
 	},
-	previewImage: {
-		width: "100%",
-		height: 200,
-		borderRadius: borderRadius.md,
+	fileListContainer: {
+		maxHeight: 220,
 		marginBottom: spacing.sm,
 	},
-	previewPlaceholder: {
-		width: "100%",
-		height: 120,
-		borderRadius: borderRadius.md,
-		backgroundColor: colors.surface,
+	emptyContainer: {
 		alignItems: "center",
-		justifyContent: "center",
-		marginBottom: spacing.sm,
+		paddingVertical: spacing.lg,
 	},
-	fileInfo: {
-		marginBottom: spacing.md,
-	},
-	fileName: {
-		fontSize: 15,
-		fontWeight: "600",
-		color: colors.text,
-	},
-	fileSize: {
-		fontSize: 13,
+	emptyText: {
 		color: colors.textMuted,
-		marginTop: 2,
+		fontSize: 14,
 	},
 	albumPickerContainer: {
 		flex: 1,
@@ -146,6 +126,9 @@ const styles = StyleSheet.create({
 		borderRadius: borderRadius.md,
 		marginTop: spacing.sm,
 		marginBottom: spacing.lg,
+	},
+	uploadButtonDisabled: {
+		opacity: 0.4,
 	},
 	uploadButtonText: {
 		fontSize: 16,

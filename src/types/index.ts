@@ -31,6 +31,7 @@ export interface UploadHistoryItem {
 	uploadedAt: string;
 	status: "uploading" | "completed" | "failed";
 	error?: string;
+	progress?: number;
 }
 
 export interface ServerConfig {
@@ -40,9 +41,9 @@ export interface ServerConfig {
 	blockedExtensions?: string[];
 }
 
-export interface ShareIntentFile {
+export interface FileInfo {
 	uri: string;
 	mimeType: string;
 	fileName: string;
-	fileSize?: number;
+	fileSize: number;
 }

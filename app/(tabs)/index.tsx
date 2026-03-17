@@ -1,31 +1,65 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { View, Text, StyleSheet, FlatList, RefreshControl } from "react-native";
 import { useFocusEffect } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, spacing } from "../../src/theme";
-import { initStorage, getUploadHistory } from "../../src/store/storage";
+import { initStorage, getUploadHistory, removeUploadHistoryItem } from "../../src/store/storage";
 import { FileCard } from "../../src/components/FileCard";
 import type { UploadHistoryItem } from "../../src/types";
+
+const POLL_INTERVAL_MS = 1000;
 
 export default function HistoryScreen() {
 	const [history, setHistory] = useState<UploadHistoryItem[]>([]);
 	const [refreshing, setRefreshing] = useState(false);
+	const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+	const isFocused = useRef(false);
 
 	const loadHistory = useCallback(async () => {
 		await initStorage();
 		setHistory(getUploadHistory());
 	}, []);
 
+	// Start/stop polling based on focus and active uploads
+	const startPolling = useCallback(() => {
+		if (pollRef.current) return;
+		pollRef.current = setInterval(() => {
+			const current = getUploadHistory();
+			setHistory(current);
+			// Stop polling when no active uploads and screen is focused
+			if (!current.some((item) => item.status === "uploading") && pollRef.current) {
+				clearInterval(pollRef.current);
+				pollRef.current = null;
+			}
+		}, POLL_INTERVAL_MS);
+	}, []);
+
 	useFocusEffect(
 		useCallback(() => {
-			loadHistory();
-		}, [loadHistory]),
+			isFocused.current = true;
+			loadHistory().then(() => {
+				// Always start polling on focus — catches newly pre-created items
+				startPolling();
+			});
+
+			return () => {
+				isFocused.current = false;
+				if (pollRef.current) {
+					clearInterval(pollRef.current);
+					pollRef.current = null;
+				}
+			};
+		}, [loadHistory, startPolling]),
 	);
+
+	const handleRemove = useCallback((id: string) => {
+		removeUploadHistoryItem(id);
+		setHistory(getUploadHistory());
+	}, []);
 
 	const onRefresh = useCallback(() => {
 		setRefreshing(true);
-		loadHistory();
-		setRefreshing(false);
+		loadHistory().then(() => setRefreshing(false));
 	}, [loadHistory]);
 
 	return (
@@ -33,7 +67,7 @@ export default function HistoryScreen() {
 			<FlatList
 				data={history}
 				keyExtractor={(item) => item.id}
-				renderItem={({ item }) => <FileCard item={item} />}
+				renderItem={({ item }) => <FileCard item={item} onRemove={handleRemove} />}
 				contentContainerStyle={styles.list}
 				refreshControl={
 					<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primaryLight} />
@@ -42,7 +76,7 @@ export default function HistoryScreen() {
 					<View style={styles.empty}>
 						<Ionicons name="cloud-upload-outline" size={64} color={colors.surfaceLight} />
 						<Text style={styles.emptyTitle}>No uploads yet</Text>
-						<Text style={styles.emptyText}>Share a file from any app to get started</Text>
+						<Text style={styles.emptyText}>Share a file from any app or use the upload button in Gallery</Text>
 					</View>
 				}
 			/>

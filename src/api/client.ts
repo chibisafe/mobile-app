@@ -112,6 +112,37 @@ export async function uploadFile(
 	};
 }
 
+export async function getAllFiles(
+	domain: string,
+	apiKey: string,
+	page: number = 1,
+	limit: number = 50,
+): Promise<{ files: UploadedFile[]; total: number }> {
+	const base = normalizeUrl(domain);
+	const res = await fetch(`${base}/api/files?page=${page}&limit=${limit}`, {
+		headers: headers(apiKey),
+	});
+
+	if (!res.ok) {
+		throw new Error(`Failed to fetch files (${res.status})`);
+	}
+
+	const data = await res.json();
+	const files = (data.files ?? []).map(
+		(f: Record<string, unknown>): UploadedFile => ({
+			uuid: f.uuid as string,
+			name: f.name as string,
+			url: f.url as string,
+			thumb: f.thumb as string | undefined,
+			size: f.size as number,
+			type: f.type as string,
+			createdAt: f.createdAt as string,
+		}),
+	);
+
+	return { files, total: data.count ?? files.length };
+}
+
 export async function getAlbumFiles(
 	domain: string,
 	apiKey: string,
