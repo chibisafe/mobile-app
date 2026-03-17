@@ -24,7 +24,7 @@ function ShareIntentHandler() {
 		if (hasShareIntent) {
 			// Delay to ensure navigator is fully mounted (warm start)
 			const timer = setTimeout(() => {
-				router.push("/upload");
+				router.push("/upload?source=share");
 			}, 150);
 			return () => clearTimeout(timer);
 		}

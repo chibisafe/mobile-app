@@ -146,6 +146,11 @@ export function updateUploadHistoryItem(id: string, update: Partial<UploadHistor
 	}
 }
 
+export function removeUploadHistoryItem(id: string): void {
+	const history = getUploadHistory().filter((item) => item.id !== id);
+	setItem(KEYS.UPLOAD_HISTORY, JSON.stringify(history));
+}
+
 export function clearUploadHistory(): void {
 	removeItem(KEYS.UPLOAD_HISTORY);
 }

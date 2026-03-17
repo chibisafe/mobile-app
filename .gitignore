@@ -43,3 +43,6 @@ yarn-error.*
 # local claude settings
 .claude/
 settings.local.json
+
+# superpowers brainstorming
+.superpowers/
